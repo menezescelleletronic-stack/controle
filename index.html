@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Cobrança v3 - Cloud</title>
+    
+    <!-- Bibliotecas -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <!-- SDK DO SUPABASE -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+    <!-- [MANTENHA TODO O SEU CSS AQUI - IGUAL AO ORIGINAL] -->
+    <style>
+        /* Cole aqui todo o bloco de <style> do seu arquivo original */
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        * { font-family: 'Plus Jakarta Sans', sans-serif; }
+        :root { --bg: #f8fafc; --surface: #ffffff; --surface2: #f1f5f9; --border: #e2e8f0; --text: #1e293b; --text2: #64748b; --header-bg: rgba(255,255,255,0.85); --btn-primary-a: #667eea; --btn-primary-b: #764ba2; }
+        html.dark { --bg: #0f172a; --surface: #1e293b; --surface2: #273549; --border: #334155; --text: #f1f5f9; --text2: #94a3b8; --header-bg: rgba(15,23,42,0.92); }
+        body { background: var(--bg); color: var(--text); transition: background .3s, color .3s; }
+        /* ... restante do seu CSS ... */
+    </style>
+</head>
+<body>
+    <!-- [MANTENHA TODO O SEU HTML AQUI - IGUAL AO ORIGINAL] -->
+    <!-- (O formulário de login, o Dashboard, as tabelas, etc) -->
+
+    <script>
+        // ==================== CONFIGURAÇÃO SUPABASE ====================
+        const SUPABASE_URL = 'https://yvwcptlpfnqkjzztmpjd.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl2d2NwdGxwZm5xa2p6enRtcGpkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUzOTMyODQsImV4cCI6MjA5MDk2OTI4NH0.pO6q5wwBRNB1NErJ43twEu3M6ouI6C3cJfEL0f9oWHk';
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // ==================== ESTADO GLOBAL ====================
+        let clients = [];
+        let loans = [];
+        let payments = [];
+        let bankCards = [];
+        let finTransacoes = [];
+        let authCurrentUser = null;
+        let cashPhysical = 0;
+
+        // ==================== LOGICA DE PERSISTÊNCIA CLOUD ====================
+
+        async function loadData() {
+            setIndicator('bg-indigo-50 text-indigo-500', 'fa-cloud-download-alt animate-bounce', 'Sincronizando Nuvem...');
+            
+            // Busca os dados das tabelas
+            const { data: dbClients } = await supabase.from('clients').select('*');
+            const { data: dbLoans } = await supabase.from('loans').select('*');
+            const { data: dbPayments } = await supabase.from('payments').select('*');
+            const { data: dbBanks } = await supabase.from('bank_accounts').select('*');
+            const { data: dbMeta } = await supabase.from('app_metadata').select('*').eq('key', 'state').single();
+
+            if (dbClients) clients = dbClients;
+            if (dbLoans) loans = dbLoans;
+            if (dbPayments) payments = dbPayments;
+            if (dbBanks) bankCards = dbBanks;
+            if (dbMeta) cashPhysical = dbMeta.value.cashAmount;
+
+            updateMetrics();
+            renderLoansTable();
+            renderActivity();
+            renderFinancialPanel();
+            renderClientsSection();
+            setIndicator('bg-green-50 text-green-600', 'fa-check-circle', 'Nuvem Atualizada');
+        }
+
+        async function saveData() {
+            setIndicator('bg-indigo-50 text-indigo-500', 'fa-cloud-upload-alt animate-spin', 'Enviando Dados...');
+            
+            // Envia os dados para o Supabase (Upsert: insere ou atualiza)
+            await supabase.from('clients').upsert(clients);
+            await supabase.from('loans').upsert(loans);
+            await supabase.from('payments').upsert(payments);
+            await supabase.from('bank_accounts').upsert(bankCards);
+            
+            await supabase.from('app_metadata').upsert({
+                key: 'state',
+                value: { cashAmount: cashPhysical, savedAt: new Date().toISOString() }
+            });
+
+            toast('Dados salvos na nuvem com sucesso! ✓');
+            setIndicator('bg-green-50 text-green-600', 'fa-database', 'Salvo na Nuvem');
+        }
+
+        // ==================== LOGIN VIA SUPABASE ====================
+        async function handleLogin(e) {
+            e.preventDefault();
+            const user = document.getElementById('loginUsername').value.toLowerCase();
+            const pass = document.getElementById('loginPassword').value;
+            
+            const { data: userData, error } = await supabase
+                .from('system_users')
+                .select('*')
+                .eq('username', user)
+                .single();
+
+            const hash = await authHash(pass); // Usa sua função de hash original
+
+            if (userData && userData.password_hash === hash) {
+                authCurrentUser = userData;
+                revealApp(); // Sua função original
+                loadData();
+            } else {
+                showLoginError('Credenciais inválidas.');
+            }
+        }
+
+        // [MANTENHA TODAS AS OUTRAS FUNÇÕES DE UI E CÁLCULO ORIGINAIS ABAIXO]
+        // ... (updateMetrics, renderLoansTable, etc)
+    </script>
+</body>
+</html>
